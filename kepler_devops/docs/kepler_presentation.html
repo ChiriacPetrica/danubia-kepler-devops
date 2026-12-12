@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kepler, DevOps Engineer: model releases and rollback</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@500;600;700;800&family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+/* ===========================================
+   THEME: SYNOPTIC CHART
+   The slide is a weather map. Isobars give atmosphere; colour carries meaning only:
+   green = pass / ready, amber = hold / partly real, red = block / demo only, blue = rain / data.
+   =========================================== */
+:root{
+  --stage-bg:#cfd8de; --slide-bg:#EDF1F3;
+  --paper:#EDF1F3; --paper-2:#E2E8EC; --ink:#14303F; --ink-2:#3D5664; --iso:#A9BBC6; --rule:#B9C7D0;
+  --pass:#2E8A63; --hold:#C98A12; --block:#C4412B; --rain:#2B6CB0;
+  --display:'Saira Condensed',sans-serif; --body:'Atkinson Hyperlegible',sans-serif;
+  --ease:cubic-bezier(.16,1,.3,1);
+}
+*{margin:0;padding:0;box-sizing:border-box}
+
+/* ===========================================
+   FIXED STAGE BASE (viewport-base.css, injected in full below)
+   =========================================== */
+/* ===========================================
+   FIXED 16:9 STAGE: MANDATORY BASE STYLES
+   Include this ENTIRE file in every presentation.
+   Slides are authored at 1920×1080 and scaled as a whole.
+   =========================================== */
+
+/* 1. Lock the browser viewport */
+html,
+body {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    overflow: hidden;
+    background: var(--stage-bg, #000);
+}
+
+/* 2. Full-window deck viewport */
+.deck-viewport {
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+    background: var(--stage-bg, #000);
+}
+
+/* 3. Fixed 16:9 design canvas.
+   JavaScript sets transform: translate(...) scale(...). */
+.deck-stage {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 1920px;
+    height: 1080px;
+    overflow: hidden;
+    transform-origin: 0 0;
+    background: var(--slide-bg, #fff);
+}
+
+/* 4. Slides stack inside the fixed stage.
+   Content must be laid out at 1920×1080, not reflowed per device. */
+.slide {
+    position: absolute;
+    inset: 0;
+    width: 1920px;
+    height: 1080px;
+    overflow: hidden;
+    display: block;
+    visibility: hidden;
+    opacity: 0;
+    pointer-events: none;
+    background: var(--slide-bg, #fff);
+}
+
+.slide.active,
+.slide.visible {
+    visibility: visible;
+    opacity: 1;
+    pointer-events: auto;
+    z-index: 1;
+}
+
+/* 5. Keep media inside authored slide bounds */
+img,
+video,
+canvas,
+svg {
+    max-width: 100%;
+    max-height: 100%;
+}
+
+/* 6. Presentation chrome stays outside the slide design system */
+.deck-controls {
+    position: fixed;
+    left: 50%;
+    bottom: 22px;
+    transform: translateX(-50%);
+    z-index: 1000;
+}
+
+/* 7. Print one fixed-size slide per page */
+@media print {
+    html,
+    body {
+        width: 1920px;
+        height: auto;
+        overflow: visible;
+        background: #fff;
+    }
+
+    .deck-viewport {
+        position: static;
+        overflow: visible;
+        background: #fff;
+    }
+
+    .deck-stage {
+        position: static;
+        width: auto;
+        height: auto;
+        transform: none !important;
+        background: none;
+    }
+
+    .slide {
+        position: relative;
+        display: block !important;
+        visibility: visible !important;
+        opacity: 1 !important;
+        pointer-events: auto !important;
+        width: 1920px;
+        height: 1080px;
+        break-after: page;
+        page-break-after: always;
+    }
+
+    .slide:last-child {
+        break-after: auto;
+        page-break-after: auto;
+    }
+
+    .deck-controls {
+        display: none !important;
+    }
+}
+
+/* 8. Reduced motion */
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.2s !important;
+    }
+}
+
+
+/* ===========================================
+   SLIDE FRAME: padding, isobar background, header, footer
+   =========================================== */
+.slide{font-family:var(--body);color:var(--ink);background:var(--paper);padding:84px 120px 0}
+.slide>svg.iso{position:absolute;inset:0;width:1920px;height:1080px;max-width:none;max-height:none;pointer-events:none}
+svg.iso path{fill:none;stroke:var(--iso);stroke-width:2;opacity:.55}
+svg.iso text{font:700 18px var(--display);fill:var(--iso)}
+.slide>*:not(svg){position:relative}
+h2{font:800 76px/0.98 var(--display);letter-spacing:-.5px;max-width:1680px}
+.lede{font-size:27px;line-height:1.45;color:var(--ink-2);max-width:1240px;margin-top:18px}
+.foot{position:absolute!important;left:120px;right:120px;bottom:44px;display:flex;justify-content:space-between;font:600 20px var(--display);color:var(--ink-2);border-top:1px solid var(--rule);padding-top:14px}
+
+/* Entrance: one orchestrated reveal per slide */
+.reveal{opacity:0;transform:translateY(22px);transition:opacity .7s var(--ease),transform .7s var(--ease)}
+.slide.visible .reveal{opacity:1;transform:none}
+.slide.visible .reveal.d1{transition-delay:.08s}.slide.visible .reveal.d2{transition-delay:.18s}
+.slide.visible .reveal.d3{transition-delay:.28s}.slide.visible .reveal.d4{transition-delay:.38s}
+
+/* ===========================================
+   COMPONENTS: chips, tables, meteogram, cards
+   =========================================== */
+.chip{display:inline-flex;align-items:center;gap:8px;font:700 19px var(--display);white-space:nowrap}
+.chip::before{content:"";width:16px;height:16px;border-radius:50%;background:currentColor;flex:none}
+.pass{color:var(--pass)}.hold{color:var(--hold)}.block{color:var(--block)}.rain{color:var(--rain)}
+
+table.t{border-collapse:collapse;width:100%;font-size:21px;line-height:1.3}
+table.t th{font:700 21px var(--display);text-align:left;color:var(--ink-2);padding:0 14px 10px 0;border-bottom:2px solid var(--ink)}
+table.t td{padding:11px 14px 11px 0;border-bottom:1px dashed var(--rule);vertical-align:top}
+table.t td b{font-family:var(--display);font-size:23px}
+table.t code,code{font-family:var(--display);font-weight:600;font-size:1.05em;color:var(--rain)}
+.owner{font:700 22px var(--display);white-space:nowrap}
+
+/* Meteogram: a horizontal sequence with station dots on the top rule */
+.meteo{display:grid;border-top:3px solid var(--ink);margin-top:44px}
+.meteo>div{padding:30px 26px 0;border-right:1px dashed var(--rule);position:relative}
+.meteo>div:last-child{border-right:0}
+.meteo>div::before{content:"";position:absolute;left:26px;top:-14px;width:24px;height:24px;border-radius:50%;background:var(--pass);border:4px solid var(--paper)}
+.meteo>div.h::before{background:var(--hold)}.meteo>div.b::before{background:var(--block)}.meteo>div.r::before{background:var(--rain)}
+.meteo h3{font:800 36px/1 var(--display);margin-bottom:12px}
+.meteo p{font-size:21px;line-height:1.4;color:var(--ink-2)}
+.meteo .case{margin-top:16px;font-size:20px;line-height:1.35;color:var(--ink)}
+
+.cols{display:grid;gap:56px;margin-top:40px}
+.panel{border-top:3px solid var(--ink);padding-top:22px}
+.panel h3{font:800 34px/1.05 var(--display);margin-bottom:12px}
+.panel p,.panel li{font-size:22px;line-height:1.45;color:var(--ink-2)}
+.panel ul{list-style:none}.panel li{padding:7px 0 7px 26px;position:relative}
+.panel li::before{content:"";position:absolute;left:0;top:17px;width:12px;height:12px;border-radius:50%;background:var(--rain)}
+.big{font:800 96px/0.9 var(--display)}
+.note{font-size:20px;color:var(--ink-2)}
+.legend{display:flex;gap:36px;margin-top:20px}
+
+/* ===========================================
+   SLIDE-SPECIFIC: title, chain, timeline
+   =========================================== */
+.title h1{font:800 150px/0.9 var(--display);letter-spacing:-1px;max-width:1240px;margin-top:70px}
+.title .who{font:700 28px var(--display)}
+.title .lede{margin-top:40px;max-width:900px;font-size:31px}
+.station{position:absolute!important;right:330px;top:360px}
+.station .dot{width:52px;height:52px;border-radius:50%;border:6px solid var(--ink);background:var(--rain)}
+.station i{position:absolute;font:800 36px var(--display);font-style:normal;white-space:nowrap}
+
+.chain{display:flex;align-items:stretch;margin-top:40px}
+.chain>div{flex:1;border-top:3px solid var(--ink);padding:20px 18px 0 0;position:relative}
+.chain>div::after{content:"";position:absolute;right:10px;top:-11px;border:9px solid transparent;border-left:14px solid var(--ink)}
+.chain>div:last-child::after{display:none}
+.chain b{display:block;font:800 30px/1 var(--display)}
+.chain span{font-size:20px;color:var(--ink-2);line-height:1.35;display:block;margin-top:6px}
+.chain code{font-size:21px}
+
+.tl{position:relative;height:250px;margin-top:40px}
+.tl .axis{position:absolute;left:0;right:0;top:120px;border-top:3px solid var(--ink)}
+.tl .ev{position:absolute;top:0;width:230px;transform:translateX(-12px)}
+.tl .ev::before{content:"";position:absolute;left:0;top:108px;width:24px;height:24px;border-radius:50%;background:var(--ev,var(--ink));border:4px solid var(--paper)}
+.tl .ev .tm{font:800 34px var(--display);color:var(--ev,var(--ink))}
+.tl .ev .tx{position:absolute;top:150px;font-size:19px;line-height:1.35;color:var(--ink-2);width:230px}
+.tl .ev .tx b{color:var(--ink)}
+
+/* ===========================================
+   DECK CHROME (outside the stage): progress, page count, edit mode
+   =========================================== */
+.progress{position:fixed;left:0;top:0;height:4px;background:var(--rain);z-index:1000;transition:width .4s var(--ease)}
+.count{position:fixed;right:18px;bottom:12px;font:600 14px var(--display);color:#3d5664;z-index:1000}
+.edit-hotzone{position:fixed;top:0;left:0;width:80px;height:80px;z-index:10000;cursor:pointer}
+.edit-toggle{position:fixed;top:16px;left:16px;z-index:10001;font:700 15px var(--display);padding:8px 14px;border:2px solid var(--ink);background:var(--paper);color:var(--ink);border-radius:20px;opacity:0;pointer-events:none;transition:opacity .3s}
+.edit-toggle.show,.edit-toggle.active{opacity:1;pointer-events:auto}
+body.editing [contenteditable="true"]{outline:2px dashed var(--rain);outline-offset:4px}
+</style>
+</head>
+<body>
+<!-- Shared isobar field, referenced by every slide -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <g id="isobars" fill="none" stroke="#A9BBC6" stroke-width="2" opacity=".55">
+      <path d="M-50 120 C 400 40, 900 240, 1300 130 S 1900 20, 2000 100"/>
+      <path d="M-50 1010 C 500 930, 1000 1060, 1500 960 S 1900 900, 2000 940"/>
+      <path d="M1500 300 C 1500 210, 1700 190, 1790 250 S 1870 420, 1730 430 S 1500 400, 1500 300 Z"/>
+      <path d="M1430 300 C 1430 160, 1720 130, 1840 230 S 1930 500, 1720 505 S 1430 470, 1430 300 Z"/>
+    </g>
+  </defs>
+</svg>
+
+<div class="deck-viewport"><main class="deck-stage" id="deckStage">
+
+<!-- =========== 1. TITLE =========== -->
+<section class="slide title">
+  <svg class="iso" viewBox="0 0 1920 1080" aria-hidden="true">
+    <path d="M-50 140 C 400 60, 900 260, 1300 150 S 1900 40, 2000 120"/>
+    <path d="M-50 330 C 500 230, 1000 470, 1400 330 S 1850 240, 2000 300"/>
+    <path d="M1260 560 C 1260 420, 1520 380, 1640 470 S 1760 700, 1560 720 S 1260 700, 1260 560 Z"/>
+    <path d="M1180 560 C 1180 340, 1560 300, 1720 450 S 1830 790, 1540 800 S 1180 760, 1180 560 Z"/>
+    <path d="M-50 800 C 400 720, 800 880, 1100 780"/>
+    <text x="1460" y="545">1012</text><text x="1700" y="300">1008</text><text x="60" y="320">1004</text>
+  </svg>
+  <p class="who reveal">Kepler, DevOps Engineer. Team C, Danubia European Centre for Earth Systems</p>
+  <h1 class="reveal d1">Five gates between a model and 30 countries</h1>
+  <p class="lede reveal d2">Releasing the physics model and the AI emulators from 1 March 2027: every forecast names its release, no model skips a gate, and any release can be withdrawn at any hour.</p>
+  <div class="station reveal d3"><div class="dot"></div><i style="left:-84px;top:-42px">8.2</i><i style="left:72px;top:-42px;color:var(--block)">7.0</i><i style="left:-40px;top:62px;font-size:24px">RR24 mm, R07</i></div>
+  <div class="meteo reveal d4" style="grid-template-columns:repeat(5,1fr);position:absolute;left:120px;right:120px;bottom:120px">
+    <div><h3 style="font-size:30px">CI tests</h3></div><div><h3 style="font-size:30px">Input schema</h3></div><div><h3 style="font-size:30px">Integrity</h3></div><div class="h"><h3 style="font-size:30px">Science scores</h3></div><div><h3 style="font-size:30px">Named approval</h3></div>
+  </div>
+</section>
+
+<!-- =========== 2. PROBLEM =========== -->
+<section class="slide">
+  <svg class="iso" viewBox="0 0 1920 1080" aria-hidden="true"><use href="#isobars"/></svg>
+  <h2 class="reveal">Today a model reaches operations by e-mail and <code style="font-size:1em;color:inherit">scp</code></h2>
+  <p class="lede reveal d1">The centre's release file (November 2026) describes two paths that do not meet. From 1 March 2027 the AI models run beside physics under every Council option, so both need one path.</p>
+  <div class="cols reveal d2" style="grid-template-columns:1fr 1fr 1fr">
+    <div class="panel"><h3>Physics model</h3><ul><li>Fortran in Git, two releases a year</li><li>Three-month parallel suite first</li><li>Bit-for-bit regression tests</li></ul></div>
+    <div class="panel" style="border-color:var(--block)"><h3>AI emulator</h3><ul><li>Retrained "when a researcher has time"</li><li>Weights copied by <code>scp</code></li><li>No tests at all</li></ul></div>
+    <div class="panel"><h3>Approval</h3><ul><li>An e-mail from the Head of Research</li><li>No record of which release made which forecast</li><li>No rehearsed way back</li></ul></div>
+  </div>
+  <div class="panel reveal d3" style="margin-top:56px;border-color:var(--pass);max-width:1400px">
+    <h3>Acceptance criterion for Kepler</h3>
+    <p style="font-size:30px;color:var(--ink)">No model reaches operations without passing the gates, and every forecast names its release.</p>
+  </div>
+  <div class="foot"><span>The problem</span><span>2</span></div>
+</section>
+
+<!-- =========== 3. FIVE GATES =========== -->
+<section class="slide">
+  <svg class="iso" viewBox="0 0 1920 1080" aria-hidden="true"><use href="#isobars"/></svg>
+  <h2 class="reveal">Five gates, cheapest first, each reading a teammate's file</h2>
+  <p class="lede reveal d1">A release stops at the first gate it fails. Every gate has a planted case in the demo data that it catches.</p>
+  <div class="meteo reveal d2" style="grid-template-columns:repeat(5,1fr)">
+    <div class="b"><h3>1 CI</h3><p>Unit tests; physics numerics bit-for-bit or within tolerance.</p><p class="case"><b>Kepler</b> CI results<br><span class="chip block">R04 rejected</span><br>numerics outside tolerance</p></div>
+    <div class="b"><h3>2 Input schema</h3><p>Tested against the input format operations will feed it.</p><p class="case"><b>Sol</b> sensor schema, <b>Vega</b> run spec<br><span class="chip block">R08 blocked</span><br>built for obs-v2, ops expects obs-v1</p></div>
+    <div class="b"><h3>3 Integrity</h3><p>Weights fingerprint equals Sable's immutable record.</p><p class="case"><b>Orion</b> registry, <b>Sable</b> hash store<br><span class="chip block">swap blocked</span><br>container refuses to start</p></div>
+    <div class="h"><h3>4 Science</h3><p>Every variable and lead time meets its limit; at least 90 scored days.</p><p class="case"><b>Lumi</b> limits and scores<br><span class="chip hold">R07 held</span><br>rain MAE 8.2 &gt; 7.0 mm<br><span class="chip hold">R05 stays parallel</span><br>12 days scored</p></div>
+    <div><h3>5 Approval</h3><p>Named approver with the right for this build type, inside a release window.</p><p class="case"><b>Directorate</b> approvers<br><span class="chip pass">R06 promoted</span><br>09:00, not 08:00 (06:00 cycle delivering)</p></div>
+  </div>
+  <div class="foot"><span>Design</span><span>3</span></div>
+</section>
+
+<!-- =========== 4. RECOMPUTED DECISIONS =========== -->
+<section class="slide">
+  <svg class="iso" viewBox="0 0 1920 1080" aria-hidden="true"><use href="#isobars"/></svg>
+  <h2 class="reveal">The gate recomputes all ten recorded decisions</h2>
+  <p class="lede reveal d1"><code>gate.py</code> re-derives each decision from the teammates' files and matches the log in every case. R07 is the release one average score would have promoted.</p>
+  <table class="t reveal d2" style="margin-top:30px">
+    <tr><th style="width:110px">Release</th><th style="width:110px">Model</th><th style="width:230px">Decision</th><th>Why</th></tr>
+    <tr><td><b>R01</b></td><td>PHY</td><td><span class="chip pass">promote</span></td><td>approved by the Head of Computing (physics build)</td></tr>
+    <tr><td><b>R02, R03</b></td><td>EMU</td><td><span class="chip pass">promote</span></td><td>all limits met, approved by the Head of Research</td></tr>
+    <tr><td><b>R04</b></td><td>PHY</td><td><span class="chip block">reject</span></td><td>CI: numerics outside tolerance</td></tr>
+    <tr><td><b>R05</b></td><td>AUR</td><td><span class="chip hold">parallel</span></td><td>12 days scored, 90 required</td></tr>
+    <tr><td><b>R06</b></td><td>EMU</td><td><span class="chip pass">promote</span></td><td>all limits met; promoted on GitHub after a named review</td></tr>
+    <tr><td><b>R07</b></td><td>EMU</td><td><span class="chip hold">hold</span></td><td>unit tests pass, rain MAE at 24 h is 8.2 mm against a 7.0 mm limit</td></tr>
+    <tr><td><b>R08</b></td><td>PHY</td><td><span class="chip block">block schema</span></td><td>built for obs-v2, run spec expects obs-v1: replay with Sol's sample first</td></tr>
+    <tr><td><b>R09</b></td><td>EMU</td><td><span class="chip block">rolled back</span></td><td>passed every gate, then weights replaced without a new hash (EV11)</td></tr>
+    <tr><td><b>R10</b></td><td>PHY</td><td><span class="chip pass">promote</span></td><td>physics build, Head of Computing</td></tr>
+  </table>
+  <div class="foot"><span>Gate results</span><span>4</span></div>
+</section>
+
+<!-- =========== 5. PIPELINE ON GITHUB =========== -->
+<section class="slide">
+  <svg class="iso" viewBox="0 0 1920 1080" aria-hidden="true"><use href="#isobars"/></svg>
+  <h2 class="reveal">The pipeline runs on GitHub Actions, not on slides</h2>
+  <p class="lede reveal d1">Two workflows started by hand: <code>release.yml</code> and <code>rollback.yml</code>. The gate runs before the build, so a held release never gets an image.</p>
+  <div class="chain reveal d2">
+    <div><b>Tests</b><span>62 tests and 24 link checks on every run</span></div>
+    <div><b>Gate</b><span><code>gate.py --release Rnn</code> fails the run unless the decision is promote</span></div>
+    <div><b>Build</b><span>image with the weights fingerprint pinned; one forecast reproduced in a clean, offline container</span></div>
+    <div><b>Promote</b><span>waits for a reviewer on the <code>operations</code> environment; refused outside a release window</span></div>
+  </div>
+  <table class="t reveal d3" style="margin-top:50px">
+    <tr><th style="width:300px">Run</th><th style="width:260px">Outcome</th><th>What it shows</th></tr>
+    <tr><td><b>Release R07</b></td><td><span class="chip hold">stopped at gate</span></td><td>tests green, then <code>R07: hold - RR24@24h score 8.2&gt;7.0</code>; build and promote skipped</td></tr>
+    <tr><td><b>Release R06</b></td><td><span class="chip pass">promoted</span></td><td>forecast reproduced on Linux exactly as on Windows (T2M 7.6, RR24 29.5); reviewer, submitter and Directorate approver recorded separately</td></tr>
+    <tr><td><b>Rollback R09 to R06</b></td><td><span class="chip pass">executed</span></td><td>separate <code>operations-rollback</code> environment, approved by the duty lead, no release window needed</td></tr>
+  </table>
+  <p class="note reveal d4" style="margin-top:22px">Found by running it: the container's non-root user could not write on Linux runners; Docker Desktop on Windows had hidden this.</p>
+  <div class="foot"><span>Implementation</span><span>5</span></div>
+</section>
+
+<!-- =========== 6. TRACEABILITY =========== -->
+<section class="slide">
+  <svg class="iso" viewBox="0 0 1920 1080" aria-hidden="true"><use href="#isobars"/></svg>
+  <h2 class="reveal">Any forecast a country received traces back to its training run</h2>
+  <p class="lede reveal d1"><code>trace.py EP-AT AI0604</code> walks the join keys across six teammates' files. One broken reference stops it with the owner's name.</p>
+  <div class="chain reveal d2">
+    <div><b>Receipt</b><span>Operations<br><code>run_id</code>, <code>endpoint_id</code></span></div>
+    <div><b>Forecast run</b><span>Vega<br><code>release_id</code>, <code>input_id</code></span></div>
+    <div><b>Release</b><span>Kepler<br><code>image_digest</code>, <code>candidate_ref</code></span></div>
+    <div><b>Candidate</b><span>Orion<br><code>weights_digest</code>, <code>train_id</code></span></div>
+    <div><b>Inputs</b><span>Sol<br>manifest digest, late files</span></div>
+    <div><b>Integrity</b><span>Sable<br>events on that run</span></div>
+  </div>
+  <div class="cols reveal d3" style="grid-template-columns:1fr 1fr 1fr;margin-top:56px">
+    <div class="panel"><h3>Deploy by digest</h3><p>Images are pulled by <code>sha256</code>, never by a tag. Rebuilding the same code gave a different digest, so approved images are kept, never rebuilt.</p></div>
+    <div class="panel"><h3>Self-checking container</h3><p>At start-up it hashes its weights. With a tampered file it exits with <code>digest mismatch</code> and writes nothing.</p></div>
+    <div class="panel"><h3>Signed manifest</h3><p>Release, run, input and digests, valid 12 hours. Edited, unsigned or expired manifests are rejected by the endpoint.</p></div>
+  </div>
+  <div class="foot"><span>Traceability</span><span>6</span></div>
+</section>
+
+<!-- =========== 7. ROLLBACK REHEARSAL =========== -->
+<section class="slide">
+  <svg class="iso" viewBox="0 0 1920 1080" aria-hidden="true"><use href="#isobars"/></svg>
+  <h2 class="reveal">Rollback rehearsal: 28 minutes, but not finished</h2>
+  <p class="lede reveal d1">3 April 2027. R09's weights were replaced without a new hash (event EV11). Timed per endpoint, through national receipt, not at model start-up.</p>
+  <div class="tl reveal d2">
+    <div class="axis"></div>
+    <div class="ev" style="left:0%;--ev:var(--block)"><div class="tm">08:12</div><div class="tx"><b>AI0604 delivered</b> to Austria, 08:15 to Poland, from faulty R09</div></div>
+    <div class="ev" style="left:16%;--ev:var(--ink)"><div class="tm">08:30</div><div class="tx"><b>Deadline</b> for 06:00 cycle products</div></div>
+    <div class="ev" style="left:30%;--ev:var(--block)"><div class="tm">08:41</div><div class="tx"><b>Sable detects</b> the weights mismatch; duty lead decides rollback</div></div>
+    <div class="ev" style="left:46%;--ev:var(--pass)"><div class="tm">09:09</div><div class="tx"><b>PH0604 at Austria</b>, 28 min after detection, 39 min late</div></div>
+    <div class="ev" style="left:62%;--ev:var(--hold)"><div class="tm">never</div><div class="tx"><b>Poland</b> got the faulty run and no replacement: rollback incomplete</div></div>
+    <div class="ev" style="left:80%;--ev:var(--rain)"><div class="tm">14:11</div><div class="tx"><b>R06 back in operations</b>, AI1201 delivered, 330 min</div></div>
+  </div>
+  <div class="cols reveal d3" style="grid-template-columns:1fr 1fr;margin-top:90px">
+    <div class="panel" style="border-color:var(--block)"><h3>What the rehearsal taught</h3><p>Rollback limits damage; it cannot recall a delivered product. The start-up weights check would have stopped AI0604 before it ran. The log now lists endpoints not yet reached.</p></div>
+    <div class="panel"><h3>Who may decide</h3><p>The duty lead, at any hour, or someone allowed to promote that kind of release. The Head of Computing cannot roll back an AI release. Only still-valid products are withdrawn.</p></div>
+  </div>
+  <div class="foot"><span>Rollback</span><span>7</span></div>
+</section>
+
+<!-- =========== 8. COUNCIL OPTIONS =========== -->
+<section class="slide">
+  <svg class="iso" viewBox="0 0 1920 1080" aria-hidden="true"><use href="#isobars"/></svg>
+  <h2 class="reveal">The release path under each Council option</h2>
+  <p class="lede reveal d1">The Council decides on 17 June 2027; Kaskada's contract ends 31 December 2027. The gates stay the same; where they run and when releases are possible change.</p>
+  <table class="t reveal d2" style="margin-top:34px;font-size:22px">
+    <tr><th style="width:250px"></th><th>A: new machine</th><th>B: EuroHPC allocation</th><th>C: cloud GPUs and home cluster</th></tr>
+    <tr><td><b>Gates run</b></td><td>on-site CI; physics test runs on a reserved partition</td><td>on-site; heavy test runs wait in allocation queues</td><td>GitHub Actions or Azure ML; physics on the home cluster</td></tr>
+    <tr><td><b>Packaging</b></td><td>containers need MPI, interconnect and accelerator tests for the 2.5 km model</td><td>site modules; containers must match the host MPI stack</td><td>containers natural for AI inference; physics stays at home</td></tr>
+    <tr><td><b>Release window</b></td><td>between cycles, fully ours</td><td>depends on the allocation: no operational slot is guaranteed</td><td>between cycles, once region and GPU quota are confirmed</td></tr>
+    <tr><td><b>Main risk</b></td><td>machine arrives after Kaskada's contract ends</td><td>an allocation ending mid-suite resets the 90-day clock</td><td>a provider outage on a storm day: rollback to physics must not need the cloud</td></tr>
+  </table>
+  <div class="foot"><span>Council options</span><span>8</span></div>
+</section>
+
+<!-- =========== 9. DEMO DATA AUDIT, PART 1 =========== -->
+<section class="slide">
+  <svg class="iso" viewBox="0 0 1920 1080" aria-hidden="true"><use href="#isobars"/></svg>
+  <h2 class="reveal">What still runs on demo data: inputs and models</h2>
+  <p class="lede reveal d1">Every <code>_DEMO</code> file uses the schema from that role's guide, so the real file drops in unchanged. No file is fully real yet; the colour says how much of it is.</p>
+  <div class="legend reveal d1"><span class="chip hold">partly from the case</span><span class="chip block">invented for the demo</span></div>
+  <table class="t reveal d2" style="margin-top:18px;font-size:20px">
+    <tr><th style="width:120px">From</th><th style="width:330px">Demo file</th><th style="width:250px">Today</th><th>Real hand-off needed</th><th style="width:170px">Feeds</th></tr>
+    <tr><td class="owner">Sol</td><td>station, parameter, grid</td><td><span class="chip block">4 test stations</span></td><td>week-1 shared IDs: real station list, parameters, grid G25</td><td>every join</td></tr>
+    <tr><td class="owner">Sol</td><td>sensor_schema v1, v2</td><td><span class="chip block">invented versions</span></td><td>provider's actual processing versions and change notice</td><td>gate 2</td></tr>
+    <tr><td class="owner">Sol</td><td>input_manifest, observations</td><td><span class="chip hold">IN06 notes from case</span></td><td>per-cycle manifest with digests, cutoff and late files</td><td>trace, manifest</td></tr>
+    <tr><td class="owner">Lumi</td><td>gate_limits</td><td><span class="chip hold">1 of 5 limits real</span></td><td>limit and direction per variable and lead time, agreed with forecasters (only RR24 at 24 h, 7.0 mm, is in the case)</td><td>gate 4</td></tr>
+    <tr><td class="owner">Lumi</td><td>candidate_scores, verification_pairs</td><td><span class="chip hold">only R07's 8.2 real</span></td><td>daily scores from the parallel suite, from 1 March 2027, at least 90 days</td><td>gate 4</td></tr>
+    <tr><td class="owner">Vega</td><td>forecast_runs</td><td><span class="chip hold">AI0601 from case</span></td><td>run log from the operational scheduler</td><td>trace, rollback</td></tr>
+    <tr><td class="owner">Vega</td><td>run_spec</td><td><span class="chip block">invented</span></td><td>input schema and fallback model per model, cycle times</td><td>gate 2, rollback</td></tr>
+    <tr><td class="owner">Orion</td><td>model_registry, training_runs</td><td><span class="chip hold">EMU-3 digest real</span></td><td>MLflow registry export with real weights digests (others are placeholders)</td><td>gate 3, trace</td></tr>
+  </table>
+  <div class="foot"><span>Data still needed from teammates, 1 of 2</span><span>9</span></div>
+</section>
+
+<!-- =========== 10. DEMO DATA AUDIT, PART 2 =========== -->
+<section class="slide">
+  <svg class="iso" viewBox="0 0 1920 1080" aria-hidden="true"><use href="#isobars"/></svg>
+  <h2 class="reveal">What still runs on demo data: security, members, delivery</h2>
+  <div class="legend reveal d1"><span class="chip hold">partly from the case</span><span class="chip block">invented for the demo</span></div>
+  <table class="t reveal d2" style="margin-top:18px;font-size:20px">
+    <tr><th style="width:150px">From</th><th style="width:310px">Demo file</th><th style="width:270px">Today</th><th>Real hand-off needed</th><th style="width:170px">Feeds</th></tr>
+    <tr><td class="owner">Sable</td><td>model_store_hashes</td><td><span class="chip hold">EMU-3 real</span></td><td>immutable hash record written by the pipeline</td><td>gate 3</td></tr>
+    <tr><td class="owner">Sable</td><td>integrity_log</td><td><span class="chip hold">EV04 from case</span></td><td>live event feed (scenes, weights checks); EV11 is invented</td><td>rollback trigger</td></tr>
+    <tr><td class="owner">Sable</td><td>signing_policy, approved_sources</td><td><span class="chip block">12 h, HMAC demo key</span></td><td>ES256 key in Key Vault, public key at endpoints, validity rule</td><td>manifest</td></tr>
+    <tr><td class="owner">Theo</td><td>members_endpoints</td><td><span class="chip block">5 of 30 members</span></td><td>all 30 members, 1,207 contribution units, endpoint IDs</td><td>notices, trace</td></tr>
+    <tr><td class="owner">Directorate</td><td>approvers</td><td><span class="chip hold">Head of Research real</span></td><td>named approvers, their rights, who declares a storm freeze</td><td>gate 5, rollback</td></tr>
+    <tr><td class="owner">Operations</td><td>delivery_receipts</td><td><span class="chip block">8 invented receipts</span></td><td>receipts from the 30 national endpoints</td><td>rollback timing</td></tr>
+  </table>
+  <div class="cols reveal d3" style="grid-template-columns:1fr 1fr 1fr;gap:48px;margin-top:34px">
+    <div class="panel"><h3>Decisions, not files</h3><p><b>Iris</b> and <b>Sol</b>: the 06:00 cycle does not fit (07:50 cutoff ends 09:30); latest cutoff that fits is 06:50.</p></div>
+    <div class="panel"><h3>Costs to confirm</h3><p><b>Ada</b>, <b>Pico</b>: about €6 a month for release tooling, still list-price guesses; model compute and egress are theirs.</p></div>
+    <div class="panel" style="border-color:var(--block)"><h3>Kepler's own placeholders</h3><p>Release log rows except R07, CI results, and every image digest except R06 are demo values.</p></div>
+  </div>
+  <div class="foot"><span>Data still needed from teammates, 2 of 2</span><span>10</span></div>
+</section>
+
+<!-- =========== 11. OPEN QUESTIONS =========== -->
+<section class="slide">
+  <svg class="iso" viewBox="0 0 1920 1080" aria-hidden="true"><use href="#isobars"/></svg>
+  <h2 class="reveal">Answers to the role's two open questions</h2>
+  <div class="cols reveal d1" style="grid-template-columns:1fr 1fr;margin-top:60px">
+    <div class="panel"><p class="big">90 days</p><h3 style="margin-top:20px">How long must a new AI version run in parallel?</h3><p>At least 90 scored days, matching the physics practice, with every variable and lead-time limit met, rain included. A version that only matches on average does not pass: that is R07.</p></div>
+    <div class="panel" style="border-color:var(--hold)"><p class="big">Freeze</p><h3 style="margin-top:20px">Who approves a release on the eve of a storm?</h3><p>Nobody promotes. The duty lead declares a release freeze: only rollbacks are allowed, decided by the duty lead through the rollback workflow. Promotions resume after the event.</p></div>
+  </div>
+  <div class="panel reveal d2" style="margin-top:60px;max-width:1500px">
+    <h3>Found while building it</h3>
+    <p>The shared sample uses <code>run_id = R06</code>, which collides with release IDs; agreed convention: releases <code>R##</code>, runs <code>AI0601</code>, candidates <code>EMU-3</code>. The demo signing key is a shared secret, so any endpoint could forge; production needs ES256.</p>
+  </div>
+  <div class="foot"><span>Open questions</span><span>11</span></div>
+</section>
+
+<!-- =========== 12. NEXT STEPS =========== -->
+<section class="slide">
+  <svg class="iso" viewBox="0 0 1920 1080" aria-hidden="true"><use href="#isobars"/></svg>
+  <h2 class="reveal">Before 1 March 2027: swap demo files for real ones</h2>
+  <p class="lede reveal d1">The pipeline already runs end to end. What remains is mostly other people's data, in the order the gates need it.</p>
+  <div class="meteo reveal d2" style="grid-template-columns:repeat(4,1fr)">
+    <div class="r"><h3>Week 0</h3><p>Agree the ID convention with Vega, Sable and Lumi. Sol publishes the shared station, parameter and grid IDs.</p></div>
+    <div class="h"><h3>January</h3><p>Lumi agrees all limits with forecasters. Sable moves signing to ES256 in Key Vault. Theo sends all 30 endpoints.</p></div>
+    <div class="h"><h3>By 29 Jan</h3><p>Images pushed to a registry with retention. Prevent self-review turned on once a second reviewer exists.</p></div>
+    <div><h3>1 March</h3><p>Parallel suite starts; Lumi's daily scores feed gate 4. The 90-day clock runs to early June, before the 17 June Council.</p></div>
+  </div>
+  <p class="note reveal d3" style="margin-top:60px">Code, workflows and runs: github.com/ChiriacPetrica/danubia-kepler-devops</p>
+  <div class="foot"><span>Next steps</span><span>12</span></div>
+</section>
+
+</main></div>
+
+<!-- Deck chrome, outside the stage -->
+<div class="progress" id="progress"></div>
+<div class="count" id="count"></div>
+<div class="edit-hotzone" id="editHotzone"></div>
+<button class="edit-toggle" id="editToggle" title="Edit mode (E)">Edit text</button>
+
+<script>
+/* ===========================================
+   SLIDE PRESENTATION CONTROLLER
+   Fixed 1920x1080 stage scaled to the window; keys, wheel, swipe.
+   =========================================== */
+class SlidePresentation{
+  constructor(){
+    this.slides=[...document.querySelectorAll('.slide')];
+    this.stage=document.getElementById('deckStage');
+    this.i=0;this.lock=false;
+    this.scale();addEventListener('resize',()=>this.scale());
+    addEventListener('keydown',e=>{
+      if(document.body.classList.contains('editing'))return;
+      if(['ArrowRight','ArrowDown','PageDown',' '].includes(e.key)){e.preventDefault();this.go(this.i+1)}
+      if(['ArrowLeft','ArrowUp','PageUp'].includes(e.key)){e.preventDefault();this.go(this.i-1)}
+      if(e.key==='Home')this.go(0); if(e.key==='End')this.go(this.slides.length-1);
+    });
+    addEventListener('wheel',e=>{if(this.lock||document.body.classList.contains('editing'))return;this.lock=true;setTimeout(()=>this.lock=false,700);this.go(this.i+(e.deltaY>0?1:-1))},{passive:true});
+    let x0=null;addEventListener('touchstart',e=>x0=e.touches[0].clientX,{passive:true});
+    addEventListener('touchend',e=>{if(x0===null)return;const d=e.changedTouches[0].clientX-x0;if(Math.abs(d)>50)this.go(this.i+(d<0?1:-1));x0=null});
+    const h=parseInt(location.hash.slice(1));this.go(isNaN(h)?0:h-1);
+  }
+  scale(){const k=Math.min(innerWidth/1920,innerHeight/1080);this.stage.style.transform=`translate(${(innerWidth-1920*k)/2}px,${(innerHeight-1080*k)/2}px) scale(${k})`}
+  go(n){
+    this.i=Math.max(0,Math.min(n,this.slides.length-1));
+    this.slides.forEach((s,j)=>{s.classList.toggle('active',j===this.i);s.classList.toggle('visible',j===this.i)});
+    document.getElementById('progress').style.width=((this.i+1)/this.slides.length*100)+'%';
+    document.getElementById('count').textContent=`${this.i+1} / ${this.slides.length}`;
+    history.replaceState(null,'','#'+(this.i+1));
+  }
+}
+const deck=new SlidePresentation();
+
+/* ===========================================
+   INLINE EDITING: E key or top-left hover; saved to localStorage
+   =========================================== */
+const editor={isActive:false,key:'kepler-deck-edits',
+  els(){return document.querySelectorAll('.slide h1,.slide h2,.slide h3,.slide p,.slide li,.slide td,.slide th')},
+  toggleEditMode(){this.isActive=!this.isActive;document.body.classList.toggle('editing',this.isActive);
+    this.els().forEach(el=>el.setAttribute('contenteditable',this.isActive?'true':'false'));
+    document.getElementById('editToggle').classList.toggle('active',this.isActive);
+    document.getElementById('editToggle').textContent=this.isActive?'Done editing':'Edit text';
+    if(!this.isActive)this.save()},
+  save(){localStorage.setItem(this.key,JSON.stringify([...this.els()].map(e=>e.innerHTML)))},
+  load(){try{const d=JSON.parse(localStorage.getItem(this.key));if(d)this.els().forEach((e,i)=>{if(d[i]!=null)e.innerHTML=d[i]})}catch(e){}}
+};
+editor.load();
+const hz=document.getElementById('editHotzone'),tg=document.getElementById('editToggle');let ht=null;
+const show=()=>{clearTimeout(ht);tg.classList.add('show')},hide=()=>{ht=setTimeout(()=>{if(!editor.isActive)tg.classList.remove('show')},400)};
+hz.addEventListener('mouseenter',show);hz.addEventListener('mouseleave',hide);tg.addEventListener('mouseenter',show);tg.addEventListener('mouseleave',hide);
+hz.addEventListener('click',()=>editor.toggleEditMode());tg.addEventListener('click',()=>editor.toggleEditMode());
+addEventListener('keydown',e=>{
+  if((e.key==='e'||e.key==='E')&&!e.target.isContentEditable)editor.toggleEditMode();
+  if((e.ctrlKey||e.metaKey)&&e.key==='s'){e.preventDefault();editor.save()}
+});
+</script>
+</body>
+</html>
