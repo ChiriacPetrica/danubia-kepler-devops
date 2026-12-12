@@ -22,3 +22,11 @@ MSYS_NO_PATHCONV=1 docker run --rm -v "$(pwd -W)/inputs/Sol_DataEngineer:/in:ro"
   -v "$(cygpath -w /tmp/tampered.json):/app/weights_EMU-3.json:ro" danubia/emu:b06 \
   --input /in/observations_Sol_DEMO.csv --out /tmp/x.csv --run-id DEMO
 ```
+
+## Recorded GitHub Actions runs (open these tabs before the demo)
+
+| Run | Outcome | Link |
+|---|---|---|
+| Release R07 | Blocked at the gate: `R07: hold - RR24@24h score 8.2>7.0`; build and promote skipped | https://github.com/ChiriacPetrica/danubia-kepler-devops/actions/runs/48963455215 |
+| Release R06 | Tests → gate → build + reproduced run → promote after reviewer approval (simulated 2027-03-08T09:00Z) | https://github.com/ChiriacPetrica/danubia-kepler-devops/actions/runs/48963854232 |
+| Rollback R09 → R06 | Plan → execute after duty-lead approval; log row RB01, 28 min to replacement receipt | https://github.com/ChiriacPetrica/danubia-kepler-devops/actions/runs/48963626354 |
