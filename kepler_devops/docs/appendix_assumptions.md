@@ -15,3 +15,5 @@ Every number below was invented for the demo or estimated. None comes from a cas
 | A9 | All digests except EMU-3's weights and R06's image are placeholders | `sha256:c0ffee…`, `sha256:e1a…` | registries | Only EMU-3 has a real artefact in the demo |
 | A10 | Release, run, candidate, event, approver IDs and dates in 2027 | R01–R10, AI0601…, EMU-1…5, EV04/05/11 | all `_DEMO` files | Synthetic; the AI0601 and EV04 rows are copied verbatim from the case |
 | A11 | Monthly cost of the release tooling | ≈ €5.9 | `pricing_estimate.csv` | List-price estimates to confirm in the Azure Pricing Calculator |
+| A12 | Who may decide a rollback | duty lead for any release; also whoever may promote that kind of release | `rollback.py ROLLBACK_RIGHTS` | Team choice; the Head of Computing cannot roll back an AI release |
+| A13 | Self-review in the demo | allowed only with `allow_self_review`, recorded as `self_review=true` | `promote.py`, `release.yml` | One-person demo; production ticks *Prevent self-review* on the `operations` environment |

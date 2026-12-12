@@ -35,7 +35,7 @@ def score_gate(limits: list[dict], scores: list[dict], min_days: int) -> tuple[s
       - "parallel" when the candidate has not been scored long enough (n_days_scored < min_days)
       - "hold" when any (param, lead) misses its limit, or a limit has no score
       - otherwise "pass"
-    STRICT_PARAMS picks variables judged on ci_high instead of the point score
+    STRICT_PARAMS picks variables judged on the pessimistic CI bound instead of the point score
     (see README_LINKS.md section 4 for what each choice does to R06).
     """
     # Not scored long enough (or not at all) -> keep running in the parallel suite
@@ -50,9 +50,18 @@ def score_gate(limits: list[dict], scores: list[dict], min_days: int) -> tuple[s
         if s is None:  # a limit nobody scored is a failure, not a skip
             reasons.append(f"{key[0]}@{key[1]}h not scored")
             continue
-        col = "ci_high" if key[0] in STRICT_PARAMS else "score"
-        if float(s[col]) > float(lim["limit"]):
-            reasons.append(f"{key[0]}@{key[1]}h {col} {s[col]}>{lim['limit']}")
+        # Lumi's direction says which side of the limit is bad. Strict mode judges the
+        # pessimistic end of the confidence interval: the upper bound for an error (MAE),
+        # the lower bound for a skill score (ETS, ACC).
+        direction = lim.get("direction")
+        if direction == "lower_is_better":
+            col, worse, sign = ("ci_high" if key[0] in STRICT_PARAMS else "score"), float.__gt__, ">"
+        elif direction == "higher_is_better":
+            col, worse, sign = ("ci_low" if key[0] in STRICT_PARAMS else "score"), float.__lt__, "<"
+        else:  # a guessed direction can promote a model that got worse
+            raise ValueError(f"unknown direction {direction!r} for {key[0]}@{key[1]}h in Lumi's gate limits")
+        if worse(float(s[col]), float(lim["limit"])):
+            reasons.append(f"{key[0]}@{key[1]}h {col} {s[col]}{sign}{lim['limit']}")
     return ("hold", reasons) if reasons else ("pass", [])
 
 

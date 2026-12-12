@@ -79,7 +79,7 @@ graph LR
 | R05 | Aurora fine-tune: only 12 days scored, so **stays in parallel** | Lumi `n_days_scored` |
 | **R07** | **Unit tests pass, rain MAE 8.2 > 7.0, so HOLD** (the case's planted version). Orion's note: it was also tuned on the protected period. | **Lumi** |
 | R08 | Code fine, but built for `obs-v2` sensor schema, so **blocked** until a replay | **Sol** + Vega run_spec |
-| **R09** | Promoted 31 Mar. On 3 Apr Sable detects swapped weights (EV11), so **rollback to R06**: AI0604 withdrawn, PH0604 delivered as fallback 28 min after the trigger, AI restored at 12Z (AI1201) | **Sable** → Kepler → Vega → Operations |
+| **R09** | Promoted 31 Mar. On 3 Apr Sable detects swapped weights (EV11), so **rollback to R06**: AI0604 withdrawn, PH0604 delivered as fallback to Austria 28 min after the trigger but **never to Poland**, R06 restored at 12Z (AI1201), 330 min after the trigger | **Sable** → Kepler → Vega → Operations |
 
 Run it yourself:
 
@@ -100,7 +100,8 @@ Gate 4 is the decision the case asks Kepler to defend: *"A single average thresh
 - `"parallel"` if the candidate has no scores, or fewer than `MIN_DAYS_SCORED` (90) scored days.
 - `"hold"` if **any** variable × lead time misses its limit. It never uses one average across variables. A limit with no score also counts as a miss.
 - Otherwise `"pass"`.
-- `STRICT_PARAMS` switches chosen variables to the upper confidence bound. The default is empty (point score everywhere); set `{"RR24"}` for a strict rain gate.
+- Each limit is compared in Lumi's `direction`: `lower_is_better` (errors such as MAE) fails above the limit, `higher_is_better` (skill such as ETS) fails below it. Any other value stops the gate.
+- `STRICT_PARAMS` switches chosen variables to the pessimistic confidence bound (`ci_high` for errors, `ci_low` for skill scores). The default is empty (point score everywhere); set `{"RR24"}` for a strict rain gate.
 
 **The trade-off behind `STRICT_PARAMS`:** compare Lumi's **point score** or the **upper confidence bound (`ci_high`)** to the limit?
 

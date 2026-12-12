@@ -43,7 +43,10 @@ def trace(endpoint: str, run_id: str) -> None:
     for rb in rows("rollback_log"):
         if run_id in rb["withdrawn_runs"].split(";"):
             print(f"[Kepler]     ROLLBACK {rb['rollback_id']}: {rb['from_release']} -> {rb['to_release']} by {rb['decided_by']},"
-                  f" fallback received {rb['minutes_trigger_to_fallback_receipt']} min after trigger; AI restored in {rb['ai_restored_run']}")
+                  f" fallback received {rb['minutes_trigger_to_fallback_receipt']} min after trigger;"
+                  f" {rb['to_release']} back in {rb['ai_restored_run']} after {rb['minutes_trigger_to_previous_release_receipt'] or '?'} min")
+            if rb["fallback_missing_endpoints"]:
+                print(f"             !! no replacement receipt at: {rb['fallback_missing_endpoints'].replace(';', ', ')}")
             others = [r["endpoint_id"] for r in rows("receipts") if r["run_id"] == run_id]
             print(f"             -> send withdrawal notice for {run_id} to: {', '.join(others)}")
 

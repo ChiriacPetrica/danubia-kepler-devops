@@ -4,6 +4,9 @@
 # One-time setup in the repository (Settings -> Environments):
 #   create environment "operations" with Required reviewers = the named approvers
 #   (stands in for approvers_Directorate_DEMO.csv: APR-RES / APR-COMP)
+#   and tick "Prevent self-review" once a second person can review.
+# The promote job reads who approved the environment from the run's approvals and refuses
+# a self-review (submitter != promoter) unless allow_self_review is ticked for a solo demo.
 name: Release model
 
 on:
@@ -20,10 +23,15 @@ on:
         description: "Push the image to GitHub Container Registry and deploy by its registry digest"
         type: boolean
         default: false
+      allow_self_review:
+        description: "Solo demo only: let the person who started the run also approve it (recorded as self_review=true)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
   packages: write
+  actions: read   # read the environment approvals of this run (who reviewed the promotion)
 
 defaults:
   run:
@@ -34,6 +42,7 @@ env:
   RELEASE_ID: ${{ inputs.release_id }}
   SIM_UTC: ${{ inputs.simulated_utc }}
   PUSH_IMAGE: ${{ inputs.push_image }}
+  ALLOW_SELF_REVIEW: ${{ inputs.allow_self_review }}
 
 jobs:
   test:
@@ -136,22 +145,32 @@ jobs:
     env:
       IMAGE_DIGEST: ${{ needs.build.outputs.image_digest }}
       WEIGHTS_DIGEST: ${{ needs.gate.outputs.weights_digest }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.13" }
-      - name: Record promotion (refused outside a release window)
+      - name: Record promotion (refused outside a release window or on self-review)
         run: |
           WHEN="$SIM_UTC"
           [ -z "$WHEN" ] && WHEN=$(date -u +%Y-%m-%dT%H:%MZ)
-          python scripts/promote.py "$RELEASE_ID" "$IMAGE_DIGEST" "$GITHUB_ACTOR" "$WHEN"
+          # Who approved the "operations" environment for THIS run (not who started it)
+          REVIEWER=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/approvals" \
+            --jq '[.[] | select(.state == "approved" and any(.environments[]; .name == "operations")) | .user.login] | last // ""')
+          SELF=(); [ "$ALLOW_SELF_REVIEW" = "true" ] && SELF=(--allow-self-review)
+          python scripts/promote.py "$RELEASE_ID" "$IMAGE_DIGEST" "$WHEN" \
+            --submitted-by "$GITHUB_TRIGGERING_ACTOR" --reviewed-by "$REVIEWER" "${SELF[@]}"
+          APPROVER=$(tail -n 1 kepler_outputs/promotions.csv | cut -d, -f5)
           {
             echo "### Promoted $RELEASE_ID"
             echo "| field | value |"; echo "|---|---|"
             echo "| image digest | \`$IMAGE_DIGEST\` |"
             echo "| weights digest | \`$WEIGHTS_DIGEST\` |"
             echo "| time (UTC) | $WHEN |"
-            echo "| triggered by | $GITHUB_ACTOR |"
+            echo "| Directorate approver | $APPROVER |"
+            echo "| submitted by | $GITHUB_TRIGGERING_ACTOR |"
+            echo "| reviewed by | $REVIEWER |"
+            echo "| self-review | $ALLOW_SELF_REVIEW |"
           } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:

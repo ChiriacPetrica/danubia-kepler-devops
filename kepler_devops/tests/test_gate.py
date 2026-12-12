@@ -96,3 +96,31 @@ def test_recorded_log_matches_computed_decisions():
     for rid, row in recorded.items():
         expected = "promote" if row["decision"] == "rolled_back" else row["decision"]
         assert evaluate(rid)[0] == expected, rid
+
+
+# --- score direction (Lumi's direction column) -----------------------------------
+HI = [{"param_id": "RR24", "lead_h": "24", "limit": "0.30", "direction": "higher_is_better"}]
+
+
+def test_higher_is_better_score_below_limit_holds():
+    decision, reasons = score_gate(HI, s(0.25, 0.28), 90)
+    assert decision == "hold"
+    assert reasons == ["RR24@24h score 0.25<0.30"]
+
+
+def test_higher_is_better_score_above_limit_passes():
+    assert score_gate(HI, s(0.35, 0.40), 90)[0] == "pass"
+
+
+def test_strict_higher_is_better_uses_lower_bound(monkeypatch):
+    monkeypatch.setattr(gate, "STRICT_PARAMS", {"RR24"})
+    low = [{"param_id": "RR24", "lead_h": "24", "score": "0.35", "ci_low": "0.28",
+            "ci_high": "0.40", "n_days_scored": "95"}]
+    assert score_gate(HI, low, 90) == ("hold", ["RR24@24h ci_low 0.28<0.30"])
+
+
+def test_unknown_direction_stops_instead_of_guessing():
+    import pytest
+    bad = [{**LIM[0], "direction": "smaller"}]
+    with pytest.raises(ValueError, match="direction"):
+        score_gate(bad, s(6.0, 6.5), 90)

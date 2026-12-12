@@ -19,11 +19,11 @@ flowchart LR
 
   GIT -- &quot;commit / tag b07&quot; --&gt; T
   MLF -- &quot;candidate_ref, weights_digest&quot; --&gt; T
-  T -- &quot;39+ tests green&quot; --&gt; G
+  T -- &quot;62 tests green&quot; --&gt; G
   G -- &quot;decision = promote&lt;br/&gt;(R07: hold RR24 8.2&gt;7.0 -&gt; STOP)&quot; --&gt; B
   B -- &quot;docker push, sha256 image digest&quot; --&gt; REG
   B -- &quot;image_digest&quot; --&gt; P
-  P -- &quot;approver + release window ok&lt;br/&gt;promotions.csv row&quot; --&gt; OPS
+  P -- &quot;reviewer != submitter + release window ok&lt;br/&gt;promotions.csv row&quot; --&gt; OPS
   REG -- &quot;pull @sha256 (never :latest)&quot; --&gt; OPS
   OPS -- &quot;run_id, release_id, input_id&quot; --&gt; MAN
   MAN -- &quot;package + HMAC/ES256 signature&lt;br/&gt;valid 12 h&quot; --&gt; NAT

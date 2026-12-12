@@ -16,4 +16,7 @@ Tool for every entry below: **Claude Code (Claude desktop app), model Claude Opu
 | 9 | 2026-12-12 | "Yes, Task 6" | Rollback planner, `rollback.yml` |
 | 10 | 2026-12-12 | "Yes, Task 7" | Diagrams, pricing estimate, this report section and appendices |
 
+| 11 | 2026-12-12 | "Analyze Team C Danubia HTML requiremenets. Review Kepler DevOps work." | Review of the work against the role card; found the gaps fixed in #12 |
+| 12 | 2026-12-12 | "Yes, fix them" | Score direction in the gate, per-endpoint rollback timing and previous-release restoration, rollback rights, promotion reviewer and self-review rule |
+
 *Add any later prompts here, including ones given to other AI tools.*

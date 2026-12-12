@@ -33,6 +33,7 @@ LINKS = [
     ("rollback_log", "to_release", "release_registry", "release_id", ""),
     ("rollback_log", "trigger_event", "integrity_log", "event_id", "rollback caused by Sable's event"),
     ("rollback_log", "withdrawn_runs", "forecast_runs", "run_id", ""),
+    ("rollback_log", "fallback_missing_endpoints", "members", "endpoint_id", "unreached endpoints are real"),
 ]
 
 
