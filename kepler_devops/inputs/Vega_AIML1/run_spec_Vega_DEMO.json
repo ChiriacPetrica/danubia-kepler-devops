@@ -1,0 +1,11 @@
+{
+  "_owner": "Vega (AI/ML #1) - what Kepler must deploy and how runs are scheduled",
+  "cycles_utc": ["00:00", "06:00", "12:00", "18:00"],
+  "parallel_suite_start": "2027-03-01",
+  "models": {
+    "EMU": {"kind": "ai", "grid_id": "G25", "initial_state": "ECMWF IFS analysis + Danubia obs", "input_schema": "obs-v1", "fallback_model": "PHY"},
+    "AUR": {"kind": "ai", "grid_id": "G25", "initial_state": "ECMWF IFS analysis", "input_schema": "obs-v1", "fallback_model": "PHY"},
+    "PHY": {"kind": "physics", "grid_id": "DAN-REG", "initial_state": "Danubia 4D-Var", "input_schema": "obs-v1", "fallback_model": "previous PHY release"}
+  },
+  "fallback_rule": "if an AI run is missing_input or withdrawn, deliver the PHY run of the same cycle, labelled with fallback_reason"
+}

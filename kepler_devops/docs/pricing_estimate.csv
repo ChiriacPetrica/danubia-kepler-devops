@@ -1,0 +1,8 @@
+item,service,region,configuration,quantity,unit,est_monthly_eur,source,status
+P1,Azure Container Registry,West Europe,Basic tier (10 GB included),1,registry,4.6,ASSUMPTION - list price ~0.15 EUR/day; confirm in Azure Pricing Calculator,to_verify
+P2,Azure Blob Storage,West Europe,Hot LRS + immutability policy for approved/fallback images and manifests,50,GB,1.0,ASSUMPTION - ~0.02 EUR/GB-month; confirm in calculator,to_verify
+P3,Azure Key Vault,West Europe,Standard; product-signing key (ES256) operations,10000,operations,0.3,ASSUMPTION - ~0.03 EUR per 10k operations; confirm in calculator,to_verify
+P4,GitHub Actions,GitHub-hosted,ubuntu-latest runners; ~20 release runs x 6 min,120,minutes,0.0,ASSUMPTION - within free minutes for private repos (2000/month) and free for public repos,to_verify
+P5,GitHub Container Registry,GitHub,alternative to P1 for the student demo,1,registry,0.0,ASSUMPTION - free storage allowance for small images,to_verify
+P6,Azure Machine Learning registry,West Europe,model registry (no compute attached),1,workspace,0.0,ASSUMPTION - registry itself free; storage billed under P2,to_verify
+TOTAL,,,,,,5.9,CPU-only baseline; excludes compute for model runs (Vega/Orion/Iris) and egress (Pico),to_verify

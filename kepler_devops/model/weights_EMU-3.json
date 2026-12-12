@@ -1,0 +1,7 @@
+{
+  "candidate_id": "EMU-3",
+  "train_id": "TR03",
+  "kind": "toy persistence + bias (stands in for the real EMU network)",
+  "lead_h": 24,
+  "bias": {"T2M": 0.4, "RR24": -1.5, "WS10": 0.2}
+}

@@ -1,0 +1,68 @@
+# Kepler's rollback: allowed at ANY hour (storm nights included), approved by the duty lead.
+# Run from the Actions tab: "Rollback model" -> from_release = R09, trigger_event = EV11, decided_by = APR-DUTY.
+#
+# One-time setup (Settings -> Environments):
+#   create environment "operations-rollback" with Required reviewers = the duty lead
+#   (stands in for APR-DUTY: "rollback_only, can declare release freeze")
+name: Rollback model
+
+on:
+  workflow_dispatch:
+    inputs:
+      from_release:
+        description: "Release currently in operations to roll back (e.g. R09)"
+        required: true
+      trigger_event:
+        description: "Integrity/score event that triggered it (e.g. EV11)"
+        required: true
+      decided_by:
+        description: "Approver ID from approvers_Directorate_DEMO.csv (e.g. APR-DUTY)"
+        required: true
+        default: APR-DUTY
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: kepler_devops
+
+# Inputs reach shell steps only through environment variables
+env:
+  FROM_RELEASE: ${{ inputs.from_release }}
+  TRIGGER_EVENT: ${{ inputs.trigger_event }}
+  DECIDED_BY: ${{ inputs.decided_by }}
+
+jobs:
+  plan:
+    name: 1. Plan rollback (target, withdrawals, notices)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - name: Validate inputs
+        run: |
+          [[ "$FROM_RELEASE" =~ ^R[0-9]{2}$ ]] || { echo "::error::from_release must look like R09"; exit 1; }
+          [[ "$TRIGGER_EVENT" =~ ^EV[0-9]{2}$ ]] || { echo "::error::trigger_event must look like EV11"; exit 1; }
+          [[ "$DECIDED_BY" =~ ^APR-[A-Z]+$ ]] || { echo "::error::decided_by must look like APR-DUTY"; exit 1; }
+      - name: Show the plan
+        run: python scripts/rollback.py "$FROM_RELEASE" "$TRIGGER_EVENT" | tee -a "$GITHUB_STEP_SUMMARY"
+
+  execute:
+    name: 2. Execute rollback (needs duty-lead approval)
+    needs: plan
+    runs-on: ubuntu-latest
+    environment: operations-rollback   # no release-window check: rollback is always allowed
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - name: Record rollback and withdrawal notices
+        run: |
+          python scripts/rollback.py "$FROM_RELEASE" "$TRIGGER_EVENT" --record "$DECIDED_BY" \
+            --out kepler_outputs/rollback_log_ci.csv | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rollback-${{ inputs.from_release }}-${{ inputs.trigger_event }}
+          path: kepler_devops/kepler_outputs/rollback_log_ci.csv

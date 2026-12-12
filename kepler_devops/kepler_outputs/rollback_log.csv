@@ -1,0 +1,2 @@
+rollback_id,from_release,to_release,trigger_event,decided_by,started_utc,fallback_delivered_utc,ai_restored_run,withdrawn_runs,minutes_trigger_to_fallback_receipt
+RB01,R09,R06,EV11,APR-DUTY,2027-04-03T08:45Z,2027-04-03T09:09Z,AI1201,AI0604,28

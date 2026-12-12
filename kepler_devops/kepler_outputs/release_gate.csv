@@ -1,0 +1,11 @@
+release_id,model_id,build_ref,test_pass,rain_mae_mm,limit_mm,approved,decision,previous_release
+R01,PHY,b01,true,6.1,7.0,true,promote,
+R02,EMU,b02,true,6.9,7.0,true,promote,
+R03,EMU,b03,true,6.6,7.0,true,promote,R02
+R04,PHY,b04,false,,7.0,false,reject,R01
+R05,AUR,b05,true,6.4,7.0,false,parallel,
+R06,EMU,b06,true,6.3,7.0,true,promote,R03
+R07,EMU,b07,true,8.2,7.0,false,hold,R06
+R08,PHY,b08,true,6.0,7.0,false,block_schema,R01
+R09,EMU,b09,true,6.2,7.0,true,rolled_back,R06
+R10,PHY,b10,true,5.9,7.0,true,promote,R01

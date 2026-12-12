@@ -1,0 +1,3 @@
+grid_id,rows,cols,spacing_km,crs
+G25,96,128,25,EPSG4326
+DAN-REG,480,600,2.5,LAEA

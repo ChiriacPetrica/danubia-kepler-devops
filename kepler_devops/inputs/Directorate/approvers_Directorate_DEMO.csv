@@ -1,0 +1,4 @@
+approver_id,name,role,may_approve,storm_freeze_rights
+APR-RES,Prof. Andrei Munteanu,Head of Research,promotion,none
+APR-DUTY,Marek Novotny,Chief Duty Meteorologist,rollback_only,can declare release freeze
+APR-COMP,Ana Petrovic,Head of Computing,physics_build_promotion,none

@@ -1,0 +1,8 @@
+{
+  "_owner": "Sable (Cloud Security) - what Kepler's pipeline must enforce and put in each manifest",
+  "manifest_required_fields": ["release_id", "run_id", "input_id", "image_digest", "weights_digest", "valid_from_utc", "valid_until_utc"],
+  "signature": {"algorithm": "ES256", "key": "keyvault://kv-danubia/product-signing (fallback: local key for the student demo)"},
+  "validity_hours": 12,
+  "promotion_rule": "submitter != promoter; promotion requires a named approver from approvers_Directorate_DEMO.csv",
+  "on_digest_mismatch": "block promotion; if already in operations -> rollback to previous_release and withdraw affected run_ids"
+}

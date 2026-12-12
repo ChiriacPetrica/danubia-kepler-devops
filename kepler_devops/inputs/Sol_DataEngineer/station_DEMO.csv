@@ -1,0 +1,5 @@
+wigos_id,country_code,lat,lon,height_m,instrument_version
+TEST-01,RO,47.16,27.59,90,v1
+TEST-02,SK,48.15,17.11,150,v2
+TEST-03,AT,48.21,16.37,171,v1
+TEST-04,PL,50.06,19.94,220,v1

@@ -1,0 +1,11 @@
+release_id,unit_tests,numerics_check,note
+R01,pass,bit_for_bit,
+R02,pass,n/a_ai,
+R03,pass,n/a_ai,
+R04,pass,fail_tolerance,physics rc1 differs beyond 1e-6 relative tolerance on 2 of 40 test cases
+R05,pass,n/a_ai,
+R06,pass,n/a_ai,
+R07,pass,n/a_ai,unit tests PASS - accuracy problem only visible in Lumi's rain score
+R08,pass,bit_for_bit,code is fine - the INPUT schema changed (obs-v2)
+R09,pass,n/a_ai,
+R10,pass,within_tolerance,

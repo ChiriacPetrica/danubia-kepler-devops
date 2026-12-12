@@ -1,0 +1,6 @@
+param_id,lead_h,metric,direction,limit,unit,protected_reference_period,agreed_with
+RR24,24,MAE,lower_is_better,7.0,mm,2026-09-01/2026-11-30,Duty forecasters (M. Novotny)
+RR24,48,MAE,lower_is_better,8.5,mm,2026-09-01/2026-11-30,Duty forecasters (M. Novotny)
+T2M,24,MAE,lower_is_better,1.6,degC,2026-09-01/2026-11-30,Duty forecasters (M. Novotny)
+T2M,72,MAE,lower_is_better,2.4,degC,2026-09-01/2026-11-30,Duty forecasters (M. Novotny)
+WS10,24,MAE,lower_is_better,2.0,m/s,2026-09-01/2026-11-30,Duty forecasters (M. Novotny)

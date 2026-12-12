@@ -1,0 +1,9 @@
+{
+  "_owner": "Sol (Data Engineer) - NEW sensor processing version announced by the provider",
+  "schema_version": "obs-v2",
+  "_change": "MWS radiance now delivered as brightness temperature (K); calibration coefficient field dropped",
+  "fields": {
+    "mws_bt": {"unit": "K", "required": true},
+    "fci_ir105_bt": {"unit": "K", "required": true}
+  }
+}

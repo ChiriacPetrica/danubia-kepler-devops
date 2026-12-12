@@ -1,0 +1,4 @@
+event_id,asset_id,kind,received_utc,source,digest_ref,signature_status,qc_flag,action,run_id
+EV04,M-0615,scene,2027-03-01T06:49Z,MetopSG,D04,pending,missing_calibration,hold,AI0601
+EV05,F-0610-R,scene,2027-03-01T06:36Z,MTG-I1,D02,valid,duplicate_digest,quarantine,AI0601
+EV11,EMU-5,weights,2027-04-03T08:41Z,model_store,sha256:e1a5000000ff,mismatch,weights_replaced_without_new_hash,rollback,AI0604

@@ -1,0 +1,4 @@
+param_id,name,unit
+T2M,temperature,degC
+RR24,daily_rain,mm
+WS10,wind_speed_10m,m/s

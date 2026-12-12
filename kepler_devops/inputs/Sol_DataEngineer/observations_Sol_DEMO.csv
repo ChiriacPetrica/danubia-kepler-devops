@@ -1,0 +1,4 @@
+report_id,param_id,wigos_id,country_code,obs_time,received_at,source,value,unit,qc_flag,digest_ref
+REP001,T2M,TEST-01,RO,2027-03-02T06:00Z,2027-03-02T06:18Z,WIS2,7.2,degC,pass,D01
+REP002,RR24,TEST-01,RO,2027-03-02T06:00Z,2027-03-02T06:18Z,WIS2,31.0,mm,pass,D02
+REP003,T2M,TEST-02,SK,2027-03-02T06:00Z,2027-03-02T07:55Z,WIS2,2.4,degC,late,D03

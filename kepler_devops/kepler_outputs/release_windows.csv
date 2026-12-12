@@ -1,0 +1,5 @@
+cycle_utc,obs_cutoff_utc,products_due_utc,release_window_start_utc,release_window_end_utc,promotions_allowed,note
+00:00,01:50,02:30,02:45,04:30,false,night: rollback only (no day staff to watch the first runs)
+06:00,07:50,08:30,08:45,10:30,true,preferred window; cutoff T+110 is CONTESTED: 07:50+25+55+20 min = 09:30 > 08:30 (see timing file)
+12:00,13:50,14:30,14:45,16:30,true,
+18:00,19:50,20:30,20:45,22:30,false,evening: rollback only

@@ -1,0 +1,6 @@
+run_id,wigos_id,country_code,param_id,valid_utc,lead_h,observed,forecast,unit,qc_flag
+PH0601,TEST-01,RO,T2M,2027-03-02T06:00Z,24,7.2,8.0,degC,pass
+PH0601,TEST-01,RO,RR24,2027-03-02T06:00Z,24,31.0,24.5,mm,pass
+AI0602,TEST-01,RO,RR24,2027-03-16T06:00Z,24,12.0,13.1,mm,pass
+AI0603,TEST-03,AT,T2M,2027-04-03T06:00Z,24,9.4,9.9,degC,pass
+AI0604,TEST-03,AT,T2M,2027-04-04T06:00Z,24,8.1,14.6,degC,withdrawn_input

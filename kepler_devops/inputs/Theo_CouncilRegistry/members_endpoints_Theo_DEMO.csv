@@ -1,0 +1,6 @@
+country_code,founding_flag,contribution_units,endpoint_id
+AT,true,30,EP-AT
+RO,true,20,EP-RO
+SK,true,10,EP-SK
+PL,true,50,EP-PL
+DE,false,200,EP-DE

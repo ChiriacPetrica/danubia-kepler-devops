@@ -1,0 +1,5 @@
+source_id,kind,location,approved_by,note
+SRC-GIT,code,git.danubia.example/models,Sable,physics + AI code; signed tags only
+SRC-MLF,weights,mlflow.danubia.example (Orion registry),Sable,candidates may be SUBMITTED by researchers; PROMOTION only via Kepler pipeline
+SRC-ACR,images,acrdanubia.azurecr.io,Sable,deploy by digest only; tag 'latest' forbidden
+SRC-HF,weights,public model hubs,Sable,NOT approved for operations without re-hash and review

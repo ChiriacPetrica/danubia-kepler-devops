@@ -1,0 +1,6 @@
+input_id,analysis_utc,cutoff_utc,schema_version,n_reports,late_excluded,asset_ids,manifest_digest,note
+IN06,2027-03-01T06:00Z,2027-03-01T07:50Z,obs-v1,8412,1,F-0600;F-0610;L-0610,sha256:1a06c0de0001,M-0710 late (07:57) excluded; M-0615 held by Sable (missing calibration); the ECMWF IC file for the AI run never arrived
+IN06B,2027-03-15T06:00Z,2027-03-15T07:50Z,obs-v1,8390,0,F-0600;F-0610;L-0610;M-0615,sha256:1a06c0de0002,complete
+IN06C,2027-04-02T06:00Z,2027-04-02T07:50Z,obs-v1,8455,0,F-0600;F-0610;L-0610;M-0615,sha256:1a06c0de0003,complete
+IN06D,2027-04-03T06:00Z,2027-04-03T07:50Z,obs-v1,8431,0,F-0600;F-0610;L-0610;M-0615,sha256:1a06c0de0004,complete
+IN12D,2027-04-03T12:00Z,2027-04-03T13:50Z,obs-v1,8402,0,F-1200;F-1210;L-1210,sha256:1a06c0de0005,complete

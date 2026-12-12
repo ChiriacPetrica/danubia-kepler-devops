@@ -1,0 +1,7 @@
+candidate_id,model_id,train_id,weights_digest,code_ref,mlflow_run_id,schema_version,registered_utc,note
+EMU-1,EMU,TR01,sha256:e1a1000000b2,c01,mlf-0001,obs-v1,2027-01-08T10:00Z,
+EMU-2,EMU,TR02,sha256:e1a2000000b3,c02,mlf-0002,obs-v1,2027-01-29T10:00Z,
+EMU-3,EMU,TR03,sha256:5f36c10a4c766f5a6d67cb55f67b32ed19224ad8662072c64152d87b947d8498,c03,mlf-0003,obs-v1,2027-03-05T10:00Z,
+EMU-4,EMU,TR04,sha256:e1a4000000b7,c04,mlf-0004,obs-v1,2027-03-12T10:00Z,trained with D04: better mean T2M but tuned on Sep-Nov 2026 (protected period!)
+AUR-1,AUR,TR06,sha256:a0b1000000b5,a01,mlf-0006,obs-v1,2027-03-10T10:00Z,Aurora fine-tune; only 12 days in parallel so far
+EMU-5,EMU,TR05,sha256:e1a5000000b9,c05,mlf-0005,obs-v1,2027-03-26T10:00Z,

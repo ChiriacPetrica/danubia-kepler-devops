@@ -1,0 +1,2 @@
+# keep byte-exact: a CRLF conversion would change the weights digest
+*.json -text

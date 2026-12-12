@@ -1,0 +1,7 @@
+artifact_ref,expected_digest,immutable,recorded_utc,recorded_by
+EMU-1,sha256:e1a1000000b2,true,2027-01-08T10:05Z,pipeline
+EMU-2,sha256:e1a2000000b3,true,2027-01-29T10:05Z,pipeline
+EMU-3,sha256:5f36c10a4c766f5a6d67cb55f67b32ed19224ad8662072c64152d87b947d8498,true,2027-03-05T10:05Z,pipeline
+EMU-4,sha256:e1a4000000b7,true,2027-03-12T10:05Z,pipeline
+AUR-1,sha256:a0b1000000b5,true,2027-03-10T10:05Z,pipeline
+EMU-5,sha256:e1a5000000b9,true,2027-03-26T10:05Z,pipeline

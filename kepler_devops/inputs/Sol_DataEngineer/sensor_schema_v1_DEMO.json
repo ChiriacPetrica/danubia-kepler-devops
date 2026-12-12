@@ -1,0 +1,9 @@
+{
+  "_owner": "Sol (Data Engineer) - input contract the models were tested against",
+  "schema_version": "obs-v1",
+  "fields": {
+    "mws_radiance": {"unit": "mW m-2 sr-1 (cm-1)-1", "required": true},
+    "mws_calibration_coeff": {"unit": "1", "required": true},
+    "fci_ir105_bt": {"unit": "K", "required": true}
+  }
+}

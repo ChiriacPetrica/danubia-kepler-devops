@@ -1,0 +1,16 @@
+# Python
+__pycache__/
+.pytest_cache/
+
+# Secrets: demo signing key (manifest.py creates it locally)
+kepler_devops/keys/
+
+# Local run outputs (CI uploads these as artifacts instead)
+kepler_devops/kepler_outputs/promotions.csv
+kepler_devops/kepler_outputs/rollback_log_ci.csv
+
+# Local Claude app config (contains machine-specific paths)
+.claude/
+
+# Course case file: not redistributed in the public repo
+TeamC_Danubia_Guided_EN.html

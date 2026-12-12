@@ -1,0 +1,17 @@
+%% Diagram 2 - Environments and gates, with the teammate file each gate reads
+flowchart TB
+  DEV["DEV<br/>researcher submits<br/>(submitter != promoter)"]
+  TEST["TEST<br/>CI runner"]
+  PAR["PARALLEL SUITE<br/>from 1 Mar 2027<br/>scored daily, not authoritative"]
+  OPS["OPERATIONS<br/>products to 30 endpoints"]
+
+  DEV -- "build request Rnn" --> G1{{"Gate 1: CI<br/>unit tests + numerics<br/>(bit-for-bit / tolerance)"}}
+  G1 -- "pass" --> TEST
+  TEST -- "input contract check" --> G2{{"Gate 2: input schema<br/>Sol sensor_schema vs<br/>Vega run_spec"}}
+  G2 -- "obs-v1 ok<br/>(R08 obs-v2 -> block)" --> G3{{"Gate 3: integrity<br/>Orion weights_digest =<br/>Sable model_store_hashes"}}
+  G3 -- "digests match" --> PAR
+  PAR -- "candidate_scores (>=90 days)" --> G4{{"Gate 4: science<br/>Lumi gate_limits per<br/>variable x lead time"}}
+  G4 -- "all limits met<br/>(R07 rain -> hold, R05 12 days -> stay)" --> G5{{"Gate 5: approval<br/>Directorate approvers<br/>+ release window"}}
+  G5 -- "promote by digest" --> OPS
+  OPS -- "Sable integrity event (EV11)<br/>rollback.yml, any hour, duty lead" --> RB["ROLLBACK<br/>previous_release or<br/>fallback model PHY"]
+  RB -- "withdraw still-valid runs<br/>notices to endpoints" --> OPS

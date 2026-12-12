@@ -1,0 +1,29 @@
+%% Diagram 1 - Release flow from commit to operations (Kepler, DevOps Engineer)
+%% Every arrow is labelled with the data or command it carries.
+flowchart LR
+  subgraph SRC["Sources"]
+    GIT["Git repo<br/>physics code (signed tag)"]
+    MLF["Orion: model registry<br/>candidate EMU-n + weights"]
+  end
+  subgraph CI["GitHub Actions: release.yml"]
+    T["1. Tests<br/>pytest + check_links"]
+    G["2. Gate<br/>gate.py --release Rnn"]
+    B["3. Build<br/>docker build + reproduce run"]
+    P["4. Promote<br/>environment: operations"]
+  end
+  REG[("Container registry<br/>image by digest")]
+  OPS["Operations scheduler<br/>Vega: 4 cycles/day"]
+  MAN["Signed product manifest<br/>manifest.py"]
+  NAT["National services<br/>30 endpoints"]
+
+  GIT -- "commit / tag b07" --> T
+  MLF -- "candidate_ref, weights_digest" --> T
+  T -- "39+ tests green" --> G
+  G -- "decision = promote<br/>(R07: hold RR24 8.2>7.0 -> STOP)" --> B
+  B -- "docker push, sha256 image digest" --> REG
+  B -- "image_digest" --> P
+  P -- "approver + release window ok<br/>promotions.csv row" --> OPS
+  REG -- "pull @sha256 (never :latest)" --> OPS
+  OPS -- "run_id, release_id, input_id" --> MAN
+  MAN -- "package + HMAC/ES256 signature<br/>valid 12 h" --> NAT
+  NAT -. "delivery_receipt: run_id, package_digest" .-> OPS

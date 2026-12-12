@@ -1,0 +1,156 @@
+# Kepler's model release pipeline: test -> gate -> build -> promote (named approval).
+# Run it from the Actions tab: "Release model" -> Run workflow -> release_id = R07 (blocked) or R06 (promotes).
+#
+# One-time setup in the repository (Settings -> Environments):
+#   create environment "operations" with Required reviewers = the named approvers
+#   (stands in for approvers_Directorate_DEMO.csv: APR-RES / APR-COMP)
+name: Release model
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_id:
+        description: "Release to promote (e.g. R06, R07)"
+        required: true
+      simulated_utc:
+        description: "Pretend promotion time, e.g. 2027-03-08T09:00Z (empty = now). The case is set in 2027."
+        required: false
+        default: ""
+      push_image:
+        description: "Push the image to GitHub Container Registry and deploy by its registry digest"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  packages: write
+
+defaults:
+  run:
+    working-directory: kepler_devops
+
+# Inputs reach shell steps only through environment variables (no ${{ }} inside run: scripts)
+env:
+  RELEASE_ID: ${{ inputs.release_id }}
+  SIM_UTC: ${{ inputs.simulated_utc }}
+  PUSH_IMAGE: ${{ inputs.push_image }}
+
+jobs:
+  test:
+    name: 1. Tests (gates, links, trace, model, manifest)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - run: pip install pytest
+      - run: python -m pytest tests -q
+      - run: python scripts/check_links.py
+
+  gate:
+    name: 2. Release gate
+    needs: test
+    runs-on: ubuntu-latest
+    outputs:
+      candidate: ${{ steps.info.outputs.candidate }}
+      build_ref: ${{ steps.info.outputs.build_ref }}
+      weights_digest: ${{ steps.info.outputs.weights_digest }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - name: Validate inputs
+        run: |
+          [[ "$RELEASE_ID" =~ ^R[0-9]{2}$ ]] || { echo "::error::release_id must look like R06"; exit 1; }
+          [[ -z "$SIM_UTC" || "$SIM_UTC" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}Z$ ]] || {
+            echo "::error::simulated_utc must look like 2027-03-08T09:00Z"; exit 1; }
+      - name: Gate decision (fails the run unless the decision is promote)
+        run: python scripts/gate.py --release "$RELEASE_ID"
+      - name: Read release record
+        id: info
+        run: |
+          python - "$RELEASE_ID" >> "$GITHUB_OUTPUT" <<'EOF'
+          import sys; sys.path.insert(0, "scripts")
+          from common import lookup
+          r = lookup("release_registry", "release_id", sys.argv[1])
+          print(f"candidate={r['candidate_ref']}")
+          print(f"build_ref={r['build_ref']}")
+          print(f"weights_digest={r['weights_digest']}")
+          EOF
+
+  build:
+    name: 3. Build image and reproduce one run
+    needs: gate
+    runs-on: ubuntu-latest
+    outputs:
+      image_digest: ${{ steps.digest.outputs.image_digest }}
+    env:
+      # env: is evaluated by GitHub, not the shell, so it needs ${{ }} (a bare $VAR stays literal)
+      CANDIDATE: ${{ needs.gate.outputs.candidate }}
+      BUILD_REF: ${{ needs.gate.outputs.build_ref }}
+      WEIGHTS_DIGEST: ${{ needs.gate.outputs.weights_digest }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the model source exists in this demo
+        run: |
+          test -f "model/weights_$CANDIDATE.json" || {
+            echo "::error::no weights file for $CANDIDATE in kepler_devops/model (only EMU-3 exists in the demo)"; exit 1; }
+      - name: Build (weights fingerprint pinned as build argument)
+        run: |
+          docker build model \
+            --build-arg WEIGHTS_DIGEST="$WEIGHTS_DIGEST" \
+            -t "danubia/emu:$BUILD_REF"
+      - name: Push to GHCR (optional)
+        if: inputs.push_image
+        run: |
+          IMG="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/danubia-emu:$BUILD_REF"
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker tag "danubia/emu:$BUILD_REF" "$IMG"
+          docker push "$IMG"
+      - name: Resolve immutable digest
+        id: digest
+        run: |
+          if [ "$PUSH_IMAGE" = "true" ]; then
+            REF=$(docker image inspect "ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/danubia-emu:$BUILD_REF" --format '{{index .RepoDigests 0}}')
+            DIGEST="${REF#*@}"; RUN_REF="$REF"
+          else
+            DIGEST=$(docker image inspect "danubia/emu:$BUILD_REF" --format '{{.Id}}'); RUN_REF="$DIGEST"
+          fi
+          echo "image_digest=$DIGEST" >> "$GITHUB_OUTPUT"
+          echo "run_ref=$RUN_REF" >> "$GITHUB_ENV"
+      - name: Reproduce one run from the digest (clean container)
+        run: |
+          docker run --rm -v "$PWD/inputs/Sol_DataEngineer:/in:ro" -v "$RUNNER_TEMP:/out" "$run_ref" \
+            --input /in/observations_Sol_DEMO.csv --out /out/fc.csv --run-id CI-REPRO
+          cat "$RUNNER_TEMP/fc.csv"
+
+  promote:
+    name: 4. Promote to operations (needs reviewer approval)
+    needs: [gate, build]
+    runs-on: ubuntu-latest
+    environment: operations
+    env:
+      IMAGE_DIGEST: ${{ needs.build.outputs.image_digest }}
+      WEIGHTS_DIGEST: ${{ needs.gate.outputs.weights_digest }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - name: Record promotion (refused outside a release window)
+        run: |
+          WHEN="$SIM_UTC"
+          [ -z "$WHEN" ] && WHEN=$(date -u +%Y-%m-%dT%H:%MZ)
+          python scripts/promote.py "$RELEASE_ID" "$IMAGE_DIGEST" "$GITHUB_ACTOR" "$WHEN"
+          {
+            echo "### Promoted $RELEASE_ID"
+            echo "| field | value |"; echo "|---|---|"
+            echo "| image digest | \`$IMAGE_DIGEST\` |"
+            echo "| weights digest | \`$WEIGHTS_DIGEST\` |"
+            echo "| time (UTC) | $WHEN |"
+            echo "| triggered by | $GITHUB_ACTOR |"
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: promotion-${{ inputs.release_id }}
+          path: kepler_devops/kepler_outputs/promotions.csv

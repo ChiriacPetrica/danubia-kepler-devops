@@ -1,0 +1,7 @@
+train_id,data_version,grid_id,code_ref,seed,gpu_count,elapsed_h,gpu_h,read_gb,peak_mem_gb,mae_degC
+TR01,D01,G25,c01,17,2,1.6,3.2,8,12,1.9
+TR02,D02,G25,c02,17,2,1.5,3,8,12,1.8
+TR03,D03,G25,c03,17,4,1.2,4.8,11,14,1.6
+TR04,D04,G25,c04,23,4,1.1,4.4,11,14,1.5
+TR05,D05,G25,c05,17,4,1.3,5.2,12,15,1.55
+TR06,D05,G25,a01,42,8,2.0,16,30,38,1.5
