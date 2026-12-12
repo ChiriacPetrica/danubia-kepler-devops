@@ -120,8 +120,11 @@ jobs:
           echo "image_digest=$DIGEST" >> "$GITHUB_OUTPUT"
           echo "run_ref=$RUN_REF" >> "$GITHUB_ENV"
       - name: Reproduce one run from the digest (clean container)
+        # --user: still non-root, but the runner's own UID so it may write to $RUNNER_TEMP
+        # (the image's "runner" user has a different UID than the host's; Docker Desktop hides this)
         run: |
-          docker run --rm -v "$PWD/inputs/Sol_DataEngineer:/in:ro" -v "$RUNNER_TEMP:/out" "$run_ref" \
+          docker run --rm --user "$(id -u):$(id -g)" --network none \
+            -v "$PWD/inputs/Sol_DataEngineer:/in:ro" -v "$RUNNER_TEMP:/out" "$run_ref" \
             --input /in/observations_Sol_DEMO.csv --out /out/fc.csv --run-id CI-REPRO
           cat "$RUNNER_TEMP/fc.csv"
 
